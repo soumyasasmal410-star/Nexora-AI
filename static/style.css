@@ -345,3 +345,6 @@ pre{max-width:100%;overflow-x:auto}
 .tool-card,.mentor-shell,.mentor-main,.premium-panel,.plan-card,.chat-box{min-width:0}
 
 .code-count{margin:6px 2px 0;font:10px/1.7 'DM Mono',monospace;color:#7f8ba8}.code-count.is-warn{color:#ffd37a}.code-count.is-bad{color:#ff9bb0}
+/* Universal Code Runner workflow */
+.runner-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;flex-wrap:wrap}.runner-note{margin:0;color:#9aa8c5;font-size:11px;line-height:1.7}.run-btn{border:1px solid #1b9c83;background:linear-gradient(135deg,#123d3a,#126b5a);color:#eafff8}.run-btn[hidden]{display:none}.run-btn:disabled{opacity:.65;cursor:not-allowed}.result-placeholder p{max-width:520px}
+@media(max-width:650px){.runner-actions{align-items:stretch;flex-direction:column}.runner-actions .btn{width:100%}}
