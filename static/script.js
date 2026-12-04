@@ -6,6 +6,8 @@ const aiOn = document.body.dataset.ai === "on";
 const form = document.getElementById("mentorForm");
 const submitBtn = document.getElementById("submitBtn");
 const result = document.getElementById("result");
+const languageSelect = document.getElementById("language");
+const languageBadge = document.getElementById("languageBadge");
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
@@ -46,7 +48,18 @@ document.addEventListener("click", event => {
 });
 
 /* ---------- Code Mentor ---------- */
-let lastCode = "", lastMode = "hint", chatHistory = [];
+let lastCode = "", lastMode = "hint", lastLanguage = "Python", chatHistory = [];
+function detectLanguage(code) {
+  if (languageSelect && languageSelect.value !== "Auto Detect") return languageSelect.value;
+  const checks = [["Python", "def "], ["JavaScript", "const "], ["Java", "public class "], ["C++", "#include <iostream>"], ["C", "#include <stdio.h>"], ["HTML", "<html"], ["SQL", "SELECT "], ["PHP", "<?php"], ["Go", "package main"], ["Rust", "fn main"], ["Kotlin", "fun main"], ["Swift", "import Foundation"]];
+  const found = checks.find(([name, marker]) => code.includes(marker));
+  return found ? found[0] : "Python";
+}
+function syncLanguageBadge() {
+  if (languageBadge && languageSelect) languageBadge.textContent = (languageSelect.value === "Auto Detect" ? "AUTO DETECT" : languageSelect.value.toUpperCase()) + " · CODE REVIEW";
+}
+if (languageSelect) languageSelect.addEventListener("change", syncLanguageBadge);
+syncLanguageBadge();
 const chatBox = document.getElementById("chatBox");
 const chatLog = document.getElementById("chatLog");
 const chatForm = document.getElementById("chatForm");
@@ -66,16 +79,17 @@ if (form) {
     const code = document.getElementById("code").value;
     const question = document.getElementById("question").value;
     const mode = document.getElementById("mode").value;
+    const language = detectLanguage(code);
     if (!code.trim()) { document.getElementById("code").focus(); return; }
     submitBtn.disabled = true;
     submitBtn.innerHTML = 'Analyzing… <span>◌</span>';
     result.innerHTML = '<div class="result-placeholder"><span>✳</span><b>' + (aiOn ? 'Reading your code…' : 'Checking your code…') +
-      '</b><p>Looking for Python syntax issues and useful next steps.</p></div>';
+      '</b><p>Looking for code issues and useful next steps.</p></div>';
     try {
       const response = await fetch("/api/mentor", {
         method: "POST", credentials: "same-origin",
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrfToken},
-        body: JSON.stringify({code, question, mode})
+        body: JSON.stringify({code, question, mode, language})
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 429 && data.limit_reached) { result.innerHTML = upgradeCard(data.error || "Free limit reached."); return; }
@@ -95,7 +109,7 @@ if (form) {
         '<h5>What to try next</h5>' + makeList(data.next_steps || []) +
         '<div class="notice">' + escapeHtml(data.message || "Review these suggestions and test your code.") + '</div>' + quota + '</div>';
 
-      lastCode = code; lastMode = mode; chatHistory = [];
+      lastCode = code; lastMode = mode; lastLanguage = language; chatHistory = [];
       if (chatBox) {
         chatBox.hidden = !data.ai_enabled;
         chatLog.innerHTML = ""; chatNote.innerHTML = "";
@@ -127,7 +141,7 @@ async function sendChat(message) {
     const response = await fetch("/api/mentor/chat", {
       method: "POST", credentials: "same-origin",
       headers: {"Content-Type": "application/json", "X-CSRF-Token": csrfToken},
-      body: JSON.stringify({code: lastCode, mode: lastMode, history: chatHistory, message})
+      body: JSON.stringify({code: lastCode, mode: lastMode, language: lastLanguage, history: chatHistory, message})
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 429 && data.limit_reached) { thinking.innerHTML = upgradeCard(data.error || "Free limit reached."); return; }
