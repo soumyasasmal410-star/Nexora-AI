@@ -48,7 +48,8 @@ document.addEventListener("click", event => {
 });
 
 /* ---------- Code Mentor ---------- */
-let lastCode = "", lastMode = "hint", lastLanguage = "Python", chatHistory = [];
+let lastCode = "", lastMode = "review", lastLanguage = "Python", chatHistory = [];
+const runBtn = document.getElementById("runBtn");
 function detectLanguage(code) {
   if (languageSelect && languageSelect.value !== "Auto Detect") return languageSelect.value;
   const checks = [["Python", "def "], ["JavaScript", "const "], ["Java", "public class "], ["C++", "#include <iostream>"], ["C", "#include <stdio.h>"], ["HTML", "<html"], ["SQL", "SELECT "], ["PHP", "<?php"], ["Go", "package main"], ["Rust", "fn main"], ["Kotlin", "fun main"], ["Swift", "import Foundation"]];
@@ -78,7 +79,8 @@ if (form) {
     event.preventDefault();
     const code = document.getElementById("code").value;
     const question = document.getElementById("question").value;
-    const mode = document.getElementById("mode").value;
+    const mode = "review";
+    if (runBtn) { runBtn.hidden = true; runBtn.disabled = true; }
     const language = detectLanguage(code);
     if (!code.trim()) { document.getElementById("code").focus(); return; }
     submitBtn.disabled = true;
@@ -97,6 +99,10 @@ if (form) {
       if (!response.ok) throw new Error(data.error || "Something went wrong.");
 
       const diagnostics = (data.diagnostics || []).length ? '<h5>Smart error finder</h5>' + makeList(data.diagnostics) : '';
+      const diagnosticText = (data.diagnostics || []).join(" ").toLowerCase();
+      const syntaxText = String(data.syntax || "").toLowerCase();
+      const hasBlockingIssue = syntaxText.includes("syntax error") || /unmatched|unclosed|missing closing|unexpected token/.test(diagnosticText);
+      if (runBtn) { runBtn.hidden = hasBlockingIssue; runBtn.disabled = true; runBtn.title = "Secure language-specific runner is the next implementation step"; }
       const examples = (data.examples || []).map(example =>
         '<div class="example-card"><b>' + escapeHtml(example.title || "Example") + '</b>' + codeBlock(example.code || "") +
         '<p><strong>Expected result:</strong></p><pre>' + escapeHtml(example.result || "") + '</pre><p>' + escapeHtml(example.explanation || "") + '</p></div>').join('');
@@ -110,6 +116,7 @@ if (form) {
         '<div class="notice">' + escapeHtml(data.message || "Review these suggestions and test your code.") + '</div>' + quota + '</div>';
 
       lastCode = code; lastMode = mode; lastLanguage = language; chatHistory = [];
+      if (runBtn && !hasBlockingIssue) runBtn.hidden = false;
       if (chatBox) {
         chatBox.hidden = !data.ai_enabled;
         chatLog.innerHTML = ""; chatNote.innerHTML = "";
