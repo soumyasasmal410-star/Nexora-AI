@@ -112,11 +112,36 @@ def ensure_database_tables():
 
 MAX_FREE_REQUESTS_PER_SESSION = 8
 MAX_TEXT_LENGTH = 12000
+SUPPORTED_LANGUAGES = {"Python", "Java", "C", "C++", "JavaScript", "TypeScript", "HTML", "CSS", "SQL", "C#", "PHP", "Go", "Rust", "Kotlin", "Swift"}
 
 
-def analyze_locally(code: str, question: str, mode: str) -> dict:
-    """Static, offline Python guidance. Never executes submitted code."""
+def analyze_locally(code: str, question: str, mode: str, language: str = "Python") -> dict:
+    """Static offline guidance. Never executes submitted code."""
     import ast
+    language = language if language in SUPPORTED_LANGUAGES else "Python"
+    if language != "Python":
+        pairs = {"(": ")", "[": "]", "{": "}"}
+        closing = {value: key for key, value in pairs.items()}
+        stack = []
+        quote = None
+        escaped = False
+        for line_no, line in enumerate(code.splitlines(), 1):
+            for char in line:
+                if quote:
+                    if escaped: escaped = False
+                    elif char == "\\\\": escaped = True
+                    elif char == quote: quote = None
+                    continue
+                if char in ("'", '"', "`"): quote = char
+                elif char in pairs: stack.append((char, line_no))
+                elif char in closing:
+                    if not stack or stack[-1][0] != closing[char]:
+                        return {"headline": f"{language} structure check", "syntax": f"Possible unmatched closing delimiter {char!r} on line {line_no}. This lightweight check is not a compiler.", "hints": ["Check the matching opening bracket or brace."], "diagnostics": [f"Unmatched closing delimiter on line {line_no}."], "examples": [], "next_steps": [f"Verify this code with the official {language} compiler, interpreter, or linter."], "question": question.strip(), "offline": True, "ai_enabled": False, "message": f"Offline structural check for {language}; code was not executed."}
+                    stack.pop()
+        diagnostics = []
+        if stack: diagnostics.append(f"Possible unclosed {stack[-1][0]!r} opened on line {stack[-1][1]}.")
+        if quote: diagnostics.append("Possible unclosed string literal.")
+        return {"headline": f"{language} code review (offline)", "syntax": f"No obvious bracket or quote mismatch found. This is not a full {language} syntax check.", "hints": ["Check imports, variable names, types, and edge cases using the language's own tooling."], "diagnostics": diagnostics or ["No obvious delimiter issue found by the lightweight check."], "examples": [], "next_steps": [f"Use the official {language} compiler, interpreter, or linter to verify syntax.", "Test normal, boundary, and invalid inputs."], "question": question.strip() or "No extra question supplied.", "offline": True, "ai_enabled": False, "message": f"Free offline mode: lightweight structure checks only for {language}. No code is executed."}
 
     hints = []
 
@@ -432,9 +457,13 @@ def mentor():
         return jsonify(error=too_long_message(len(raw_code))), 400
     code = raw_code
     question = str(payload.get("question", ""))[:2000]
+    language = str(payload.get("language", "Python"))[:30]
+    if language == "Auto Detect": language = "Python"
+    if language not in SUPPORTED_LANGUAGES:
+        return jsonify(error="Choose a supported programming language."), 400
     mode = str(payload.get("mode", "hint"))
     if not code.strip():
-        return jsonify(error="Paste some Python code first."), 400
+        return jsonify(error="Paste some code first."), 400
     if mode not in {"hint", "debug", "explain", "improve"}:
         mode = "hint"
 
@@ -445,8 +474,8 @@ def mentor():
         if blocked:
             return blocked
 
-    local_result = analyze_locally(code, question, mode)
-    result = analyze_with_ai(code, question, mode, local_result, premium)
+    local_result = analyze_locally(code, question, mode, language)
+    result = analyze_with_ai(code, question, mode, local_result, premium, language=language)
 
     if ai_requested:
         from premium import plan_overview, refund_usage
@@ -470,6 +499,9 @@ def mentor_chat():
         return jsonify(error=too_long_message(len(raw_code))), 400
     code = raw_code
     message = str(payload.get("message", "")).strip()[:2000]
+    language = str(payload.get("language", "Python"))[:30]
+    if language not in SUPPORTED_LANGUAGES:
+        return jsonify(error="Choose a supported programming language."), 400
     history = payload.get("history") if isinstance(payload.get("history"), list) else []
     mode = str(payload.get("mode", "hint"))
     if not code.strip() or not message:
@@ -480,17 +512,20 @@ def mentor_chat():
         return blocked
 
     import ast
-    try:
-        ast.parse(code)
-        syntax_note = "passed"
-    except SyntaxError as exc:
-        syntax_note = f"error on line {exc.lineno or '?'}: {exc.msg}"
-    except (ValueError, RecursionError, MemoryError):
-        syntax_note = "could not be parsed"
+    if language == "Python":
+        try:
+            ast.parse(code)
+            syntax_note = "passed"
+        except SyntaxError as exc:
+            syntax_note = f"error on line {exc.lineno or '?'}: {exc.msg}"
+        except (ValueError, RecursionError, MemoryError):
+            syntax_note = "could not be parsed"
+    else:
+        syntax_note = f"lightweight structural check only; no full {language} compiler is configured"
 
     from premium import plan_overview, refund_usage
     try:
-        reply = chat_with_ai(code, history, message, syntax_note, premium, mode)
+        reply = chat_with_ai(code, history, message, syntax_note, premium, mode, language=language)
     except Exception as exc:
         app.logger.warning("AI chat failed: %s", exc.__class__.__name__)   # class name only, never user code
         refund_usage(current_user)
