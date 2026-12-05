@@ -139,9 +139,32 @@ def analyze_locally(code: str, question: str, mode: str, language: str = "Python
                         return {"headline": f"{language} structure check", "syntax": f"Possible unmatched closing delimiter {char!r} on line {line_no}. This lightweight check is not a compiler.", "hints": ["Check the matching opening bracket or brace."], "diagnostics": [f"Unmatched closing delimiter on line {line_no}."], "examples": [], "next_steps": [f"Verify this code with the official {language} compiler, interpreter, or linter."], "question": question.strip(), "offline": True, "ai_enabled": False, "message": f"Offline structural check for {language}; code was not executed."}
                     stack.pop()
         diagnostics = []
+        hints = ["Check imports, variable names, types, and edge cases using the language's own tooling."]
         if stack: diagnostics.append(f"Possible unclosed {stack[-1][0]!r} opened on line {stack[-1][1]}.")
         if quote: diagnostics.append("Possible unclosed string literal.")
-        return {"headline": f"{language} code review (offline)", "syntax": f"No obvious bracket or quote mismatch found. This is not a full {language} syntax check.", "hints": ["Check imports, variable names, types, and edge cases using the language's own tooling."], "diagnostics": diagnostics or ["No obvious delimiter issue found by the lightweight check."], "examples": [], "next_steps": [f"Use the official {language} compiler, interpreter, or linter to verify syntax.", "Test normal, boundary, and invalid inputs."], "question": question.strip() or "No extra question supplied.", "offline": True, "ai_enabled": False, "message": f"Free offline mode: lightweight structure checks only for {language}. No code is executed."}
+
+        # Conservative cross-language runtime check: a variable assigned numeric zero
+        # and then used as a divisor is a high-confidence division-by-zero risk.
+        import re
+        zero_vars = set(re.findall(
+            r"(?m)^\\s*(?:(?:const|let|var|final|int|long|float|double|short|byte|unsigned)\\s+)*([A-Za-z_]\\w*)\\s*(?::\\s*(?:number|int|float|double|long))?\\s*=\\s*0(?:[.][0]+)?\\s*;?\\s*(?://.*)?$",
+            code
+        ))
+        division_by_zero = bool(re.search(r"/\\s*0(?:[.][0]+)?\\b", code))
+        divisor_var = next((name for name in zero_vars if re.search(r"/\\s*" + re.escape(name) + r"\\b", code)), None)
+        if division_by_zero or divisor_var:
+            line_no = 1
+            lines = code.splitlines()
+            for idx, line in enumerate(lines, 1):
+                if (division_by_zero and re.search(r"/\\s*0(?:[.][0]+)?\\b", line)) or (divisor_var and re.search(r"/\\s*" + re.escape(divisor_var) + r"\\b", line)):
+                    line_no = idx
+                    break
+            target = "0" if division_by_zero else divisor_var
+            diagnostics.append(f"Likely runtime error on line {line_no}: division by zero ({target}). In Java this throws ArithmeticException; in C/C++ it is undefined behavior; in JavaScript it may produce Infinity or NaN.")
+            hints.insert(0, f"Check the divisor before dividing. Ensure {target} is non-zero, or handle the zero case explicitly.")
+        if not diagnostics:
+            diagnostics.append("No high-confidence issue found by the lightweight offline checks. This is not a compiler and may miss runtime or logic bugs.")
+        return {"headline": f"{language} code review (offline)", "syntax": f"No obvious bracket or quote mismatch found. This is not a full {language} syntax check.", "hints": hints, "diagnostics": diagnostics[:5], "examples": [], "next_steps": [f"Use the official {language} compiler, interpreter, or linter to verify syntax.", "Test normal, boundary, and invalid inputs."], "question": question.strip() or "No extra question supplied.", "offline": True, "ai_enabled": False, "message": f"Free offline mode: lightweight structure and selected runtime-risk checks for {language}. No code is executed."}
 
     hints = []
 
