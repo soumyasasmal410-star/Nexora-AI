@@ -100,3 +100,28 @@ The app verifies checkout signatures server-side and checks that the payment is 
 - **Stronger CSRF**: mentor, chat, resume, theme and community POST routes now require the CSRF token.
 - **Legal pages**: `/terms`, `/privacy`, `/refund` are templates. Fill in the [brackets] and have them reviewed before taking real payments.
 - Only name the AI provider that is really in use (the site shows it automatically) and never imply endorsement or affiliation with Google or Anthropic.
+
+
+## Nexora workspace architecture
+
+The product is being expanded incrementally on the existing Flask + Python foundation. The central module catalog lives in `nexor_modules.py` and records each module's honest implementation status.
+
+Planned product areas:
+- NEXOR Chat — general AI assistant.
+- NEXOR Study — study plans, quizzes and flashcards.
+- NEXOR Coder — multi-language code analysis and, later, isolated execution.
+- NEXOR Research — source-backed research.
+- NEXOR Creator — writing and creative workflows.
+- NEXOR Career — resumes and interview preparation.
+- NEXOR Finance — budgeting and financial organization.
+- NEXOR Wellness — general wellness information.
+- NEXOR Daily — tasks and planning.
+- NEXOR Voice — voice-first interaction.
+
+### Integration principles
+1. Preserve the current Flask application and deployed routes while adding modules as independent blueprints/services.
+2. Keep PostgreSQL as the persistent data layer; add migrations before changing production schemas.
+3. Never execute user-submitted code inside the Flask web process. The Coder runner must use isolated, resource-limited workers.
+4. Keep API keys and provider credentials server-side in environment variables.
+5. A module remains `planned` until its routes, UI, tests, privacy behavior and security controls are implemented.
+6. Ship one tested module at a time; do not expose placeholder controls as working features.
