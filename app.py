@@ -10,6 +10,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.security import generate_password_hash, check_password_hash
 from ai_mentor import ai_configured, ai_company, ai_name, analyze_with_ai, chat_with_ai, friendly_error
+from nexor_modules import get_public_modules
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # 64 KB request limit
@@ -71,7 +72,7 @@ def load_user(user_id):
 def inject_csrf_token():
     if "_csrf_token" not in session:
         session["_csrf_token"] = secrets.token_urlsafe(32)
-    return {"csrf_token": session["_csrf_token"]}
+    return {"csrf_token": session["_csrf_token"], "nexor_modules": get_public_modules()}
 
 
 @app.before_request
