@@ -148,16 +148,16 @@ def analyze_locally(code: str, question: str, mode: str, language: str = "Python
         # and then used as a divisor is a high-confidence division-by-zero risk.
         import re
         zero_vars = set(re.findall(
-            r"(?m)^\\s*(?:(?:const|let|var|final|int|long|float|double|short|byte|unsigned)\\s+)*([A-Za-z_]\\w*)\\s*(?::\\s*(?:number|int|float|double|long))?\\s*=\\s*0(?:[.][0]+)?\\s*;?\\s*(?://.*)?$",
+            r"(?m)^\s*(?:(?:const|let|var|final|int|long|float|double|short|byte|unsigned)\s+)*([A-Za-z_]\w*)\s*(?::\s*(?:number|int|float|double|long))?\s*=\s*0(?:[.][0]+)?\s*;?\s*(?://.*)?$",
             code
         ))
-        division_by_zero = bool(re.search(r"/\\s*0(?:[.][0]+)?\\b", code))
-        divisor_var = next((name for name in zero_vars if re.search(r"/\\s*" + re.escape(name) + r"\\b", code)), None)
+        division_by_zero = bool(re.search(r"/\s*0(?:[.][0]+)?\b", code))
+        divisor_var = next((name for name in zero_vars if re.search(r"/\s*" + re.escape(name) + r"\b", code)), None)
         if division_by_zero or divisor_var:
             line_no = 1
             lines = code.splitlines()
             for idx, line in enumerate(lines, 1):
-                if (division_by_zero and re.search(r"/\\s*0(?:[.][0]+)?\\b", line)) or (divisor_var and re.search(r"/\\s*" + re.escape(divisor_var) + r"\\b", line)):
+                if (division_by_zero and re.search(r"/\s*0(?:[.][0]+)?\b", line)) or (divisor_var and re.search(r"/\s*" + re.escape(divisor_var) + r"\b", line)):
                     line_no = idx
                     break
             target = "0" if division_by_zero else divisor_var
