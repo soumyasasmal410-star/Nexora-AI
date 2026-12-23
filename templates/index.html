@@ -50,6 +50,19 @@
     <article class="tool-card"><div class="tool-icon orange">✧</div><div class="tool-tag soon">PLANNED</div><h3>Study & Create</h3><p>Future tools for study planning, writing, and turning ideas into useful outputs.</p><span class="muted-link">Coming later</span></article>
   </div>
 </section>
+<section id="nexor-suite" class="section tools-section">
+  <div class="section-heading"><div><div class="eyebrow">ONE INTELLIGENCE · EVERY SOLUTION</div><h2>The <span>NEXOR suite.</span></h2></div><p>A growing workspace of focused AI tools. Each module is clearly labelled by its current build status.</p></div>
+  <div class="tool-grid">
+    {% for module in nexor_modules %}
+    <article class="tool-card">
+      <div class="tool-icon purple">{{ loop.index|string|e }}</div>
+      <div class="tool-tag {% if module.status != 'in_progress' %}soon{% endif %}">{% if module.status == 'in_progress' %}IN DEVELOPMENT{% else %}PLANNED{% endif %}</div>
+      <h3>{{ module.name|e }}</h3><p>{{ module.description|e }}</p>
+      <span class="muted-link">{{ module.category|e }}</span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
 <section id="mentor" class="section mentor-section">
   <div class="section-heading"><div><div class="eyebrow">LET'S SOLVE IT TOGETHER</div><h2>Your coding sidekick.</h2></div><p>Paste code in a supported programming language. Nexora detects the language, analyzes the code, and prepares it for execution.</p></div>
   <div class="mentor-shell">
